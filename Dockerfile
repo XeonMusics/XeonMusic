@@ -1,5 +1,7 @@
 FROM golang:1.27-bookworm AS builder
 
+ENV GO111MODULE=on
+
 WORKDIR /build
 
 # hadolint ignore=DL3015
@@ -21,7 +23,8 @@ COPY . .
 RUN mkdir -p /build/config/cookies && \
     chmod +x install.sh && \
     ./install.sh -n --quiet --skip-summary && \
-    CGO_ENABLED=1 go build -v -trimpath -ldflags="-w -s" -o app ./cmd/app/
+    GO111MODULE=on go list ./internal/database && \
+    CGO_ENABLED=1 GO111MODULE=on go build -v -trimpath -ldflags="-w -s" -o app ./cmd/app/
 
 
 FROM debian:bookworm-slim
