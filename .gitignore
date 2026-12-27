@@ -14,7 +14,7 @@ libtdjson.*
 /xeonmusic
 /xeonmusic.log
 downloads/
-database/
+/database/
 cache/
 config/cookies/dashboard-links.json
 config/cookies/dashboard-links/
