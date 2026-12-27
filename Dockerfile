@@ -49,11 +49,14 @@ RUN curl -fL \
 ENV DENO_INSTALL=/usr/local
 ENV PATH=$DENO_INSTALL/bin:$PATH
 
-RUN useradd -r -u 10001 appuser && \
-    mkdir -p /app && \
-    chown -R appuser:appuser /app
+RUN useradd -r -u 10001 -m -d /home/appuser appuser && \
+    mkdir -p /app /home/appuser/.cache/deno && \
+    chown -R appuser:appuser /app /home/appuser
 
 WORKDIR /app
+
+ENV HOME=/home/appuser
+ENV DENO_DIR=/home/appuser/.cache/deno
 
 COPY --from=builder /build/app /app/app
 COPY --from=builder /build/config/cookies /app/config/cookies
