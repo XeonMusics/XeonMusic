@@ -20,7 +20,7 @@ temp
 .cache
 cache
 downloads
-database
+database/*
 config/cookies/dashboard-upload.txt
 config/cookies/dashboard-links.json
 config/cookies/dashboard-links
