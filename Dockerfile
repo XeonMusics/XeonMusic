@@ -43,10 +43,10 @@ RUN curl -fL \
       -o /usr/local/bin/yt-dlp && \
     chmod 0755 /usr/local/bin/yt-dlp && \
     curl -fsSL https://deno.land/install.sh -o /tmp/deno-install.sh && \
-    sh /tmp/deno-install.sh && \
+    DENO_INSTALL=/usr/local sh /tmp/deno-install.sh && \
     rm -f /tmp/deno-install.sh
 
-ENV DENO_INSTALL=/root/.deno
+ENV DENO_INSTALL=/usr/local
 ENV PATH=$DENO_INSTALL/bin:$PATH
 
 RUN useradd -r -u 10001 appuser && \
