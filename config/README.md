@@ -39,7 +39,7 @@ Variable names are **case-insensitive** and **underscores are optional** —
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `DB_NAME` | `Yukki` | MongoDB database name |
+| `DB_NAME` | `Xeon` | MongoDB database name |
 | `DEFAULT_LANG` | `en` | Default language (`en`, `hi`, `ar`, `tr`) |
 | `DURATION_LIMIT` | `7200` | Max track duration in seconds (2 hours) |
 | `QUEUE_LIMIT` | `24` | Max tracks in queue per chat |

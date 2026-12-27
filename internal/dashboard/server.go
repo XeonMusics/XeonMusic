@@ -33,6 +33,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"xeonmusic/internal/utils"
@@ -53,13 +54,16 @@ type Server struct {
 	username           string
 	password           string
 	encryptionKey      []byte
+	configKey          []byte
 	sessionKey         []byte
 	httpClient         *http.Client
 	mux                *http.ServeMux
 	startedAt          time.Time
 
-	broadcastMu sync.Mutex
-	activeJobs  map[string]context.CancelFunc
+	broadcastMu          sync.Mutex
+	activeJobs           map[string]context.CancelFunc
+	configRestartPending atomic.Bool
+	restartInProgress    atomic.Bool
 }
 
 func NewServer(ownerID, primaryBotID int64, primaryBotUsername, encodedMasterKey, username, password string, services DashboardServices) (*Server, error) {
@@ -89,6 +93,7 @@ func NewServer(ownerID, primaryBotID int64, primaryBotUsername, encodedMasterKey
 		username:           username,
 		password:           password,
 		encryptionKey:      deriveKey(masterKey, "board-secrets-v1"),
+		configKey:          deriveKey(masterKey, "runtime-config-v1"),
 		sessionKey:         deriveKey(masterKey, "browser-session-v1"),
 		httpClient:         newBotHTTPClient(),
 		activeJobs:         make(map[string]context.CancelFunc),
@@ -125,6 +130,10 @@ func (s *Server) routes(assets http.Handler) {
 	s.mux.Handle("DELETE /api/cookies", s.requireOwner(http.HandlerFunc(s.clearPrimaryCookies)))
 	s.mux.Handle("POST /api/cookies/links", s.requireOwner(http.HandlerFunc(s.savePrimaryCookieLinks)))
 	s.mux.Handle("DELETE /api/cookies/links", s.requireOwner(http.HandlerFunc(s.clearPrimaryCookieLinks)))
+	s.mux.Handle("GET /api/runtime-config", s.requireOwner(http.HandlerFunc(s.getRuntimeConfig)))
+	s.mux.Handle("PUT /api/runtime-config", s.requireOwner(http.HandlerFunc(s.saveRuntimeConfig)))
+	s.mux.Handle("DELETE /api/runtime-config/{key}", s.requireOwner(http.HandlerFunc(s.resetRuntimeConfig)))
+	s.mux.Handle("POST /api/runtime-config/restart", s.requireOwner(http.HandlerFunc(s.restartForRuntimeConfig)))
 	s.mux.Handle("GET /api/audio-delivery/channel", s.requireOwner(http.HandlerFunc(s.getAudioDeliveryChannel)))
 	s.mux.Handle("PUT /api/audio-delivery/channel", s.requireOwner(http.HandlerFunc(s.saveAudioDeliveryChannel)))
 	s.mux.Handle("GET /api/audio-deliveries", s.requireOwner(http.HandlerFunc(s.listAudioDeliveries)))

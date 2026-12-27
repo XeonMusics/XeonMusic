@@ -29,6 +29,7 @@ package main
 import "C"
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -41,6 +42,7 @@ import (
 	td "github.com/AshokShau/gotdbot"
 
 	"xeonmusic/config"
+	cookiefiles "xeonmusic/config/cookies"
 	"xeonmusic/internal/core"
 	"xeonmusic/internal/dashboard"
 	"xeonmusic/internal/database"
@@ -50,9 +52,17 @@ import (
 )
 
 var dashboardChatTitles sync.Map
+var errRestartRequested = errors.New("dashboard requested process restart")
 
 func main() {
 	if err := run(); err != nil {
+		if errors.Is(err, errRestartRequested) {
+			if restartErr := restartProcess(); restartErr != nil {
+				fmt.Fprintf(os.Stderr, "restart failed: %v\n", restartErr)
+				os.Exit(1)
+			}
+			return
+		}
 		utils.Log.Errorf("fatal: %v", err)
 		os.Exit(1)
 	}
@@ -86,6 +96,15 @@ func run() error {
 
 	utils.Log.Info("Database connected successfully")
 
+	overrides, err := dashboard.LoadRuntimeConfigOverrides(config.DashboardMasterKey)
+	if err != nil {
+		return fmt.Errorf("failed to load dashboard config overrides: %w", err)
+	}
+	if err := config.ApplyRuntimeOverrides(overrides); err != nil {
+		return fmt.Errorf("failed to apply dashboard config overrides: %w", err)
+	}
+	cookiefiles.Initialize()
+
 	if err := locales.Load(); err != nil {
 		return fmt.Errorf("failed to load locales: %w", err)
 	}
@@ -116,6 +135,7 @@ func run() error {
 			primaryBotUsername = botInfo.Usernames.ActiveUsernames[0]
 		}
 	}
+	restartRequests := make(chan struct{}, 1)
 	dashboardServer, dashboardErr := dashboard.NewServer(
 		config.OwnerID,
 		primaryBotID,
@@ -142,6 +162,17 @@ func run() error {
 				}
 				return modules.StartDashboardBroadcast(text, richButtons)
 			},
+			ReadRuntimeConfig:   database.RuntimeConfigOverrides,
+			SaveRuntimeConfig:   database.SaveRuntimeConfigOverride,
+			DeleteRuntimeConfig: database.DeleteRuntimeConfigOverride,
+			RequestRestart: func() error {
+				select {
+				case restartRequests <- struct{}{}:
+					return nil
+				default:
+					return errors.New("a restart is already pending")
+				}
+			},
 		},
 	)
 	if dashboardErr != nil {
@@ -154,10 +185,25 @@ func run() error {
 
 	enableInlineMode(core.Bot)
 
-	startHTTPServer(dashboardHandler)
+	server := startHTTPServer(dashboardHandler)
+	botIdle := make(chan struct{})
+	go func() {
+		core.Bot.Idle()
+		close(botIdle)
+	}()
 
-	core.Bot.Idle()
-	return nil
+	select {
+	case <-restartRequests:
+		utils.Log.Info("Restart requested from dashboard")
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := server.Shutdown(ctx); err != nil {
+			return fmt.Errorf("failed to shut down dashboard before restart: %w", err)
+		}
+		return errRestartRequested
+	case <-botIdle:
+		return nil
+	}
 }
 
 func dashboardActiveRooms() ([]dashboard.ActiveRoomView, error) {
@@ -369,27 +415,28 @@ func enableInlineMode(c *td.Client) {
 	}
 }
 
-func startHTTPServer(dashboardHandler http.Handler) {
+func startHTTPServer(dashboardHandler http.Handler) *http.Server {
+	mux := http.NewServeMux()
+	mux.Handle("/debug/pprof", http.DefaultServeMux)
+	mux.Handle("/debug/pprof/", http.DefaultServeMux)
+	mux.Handle("/", dashboardHandler)
+	server := &http.Server{
+		Addr:              "0.0.0.0:" + config.Port,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+	}
+
 	go func() {
-		addr := "0.0.0.0:" + config.Port
-
-		utils.Log.Infof("HTTP server listening on %s", addr)
-
-		mux := http.NewServeMux()
-		mux.Handle("/debug/pprof", http.DefaultServeMux)
-		mux.Handle("/debug/pprof/", http.DefaultServeMux)
-		mux.Handle("/", dashboardHandler)
-		server := &http.Server{
-			Addr:              addr,
-			Handler:           mux,
-			ReadHeaderTimeout: 5 * time.Second,
-			IdleTimeout:       60 * time.Second,
-			MaxHeaderBytes:    1 << 20,
-		}
+		utils.Log.Infof("HTTP server listening on %s", server.Addr)
 		if err := server.ListenAndServe(); err != nil {
-			utils.Log.Errorf("HTTP server failed: %v", err)
+			if !errors.Is(err, http.ErrServerClosed) {
+				utils.Log.Errorf("HTTP server failed: %v", err)
+			}
 		}
 	}()
+	return server
 }
 
 func refreshDirs() error {

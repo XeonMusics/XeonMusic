@@ -60,7 +60,7 @@ var (
 	linkID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 )
 
-func init() {
+func Initialize() {
 	utils.Log.Debug("🔹 Initializing cookies...")
 
 	for index, link := range strings.Fields(config.CookiesLink) {

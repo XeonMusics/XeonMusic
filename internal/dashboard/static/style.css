@@ -220,6 +220,19 @@ a { color: inherit; }
 .settings-panel { margin-top: 0; }
 .settings-panel .section-spaced { margin-top: 20px; }
 .settings-panel .field:first-child { max-width: 450px; }
+.runtime-config-panel { display: grid; gap: 12px; }
+.runtime-config-apply { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; }
+.runtime-config-list { display: grid; gap: 8px; }
+.runtime-config-item { min-width: 0; padding: 13px; border: 1px solid var(--border); background: var(--surface-raised); }
+.runtime-config-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.runtime-config-heading > div { display: grid; gap: 4px; }
+.runtime-config-heading strong { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
+.runtime-config-heading span { color: var(--muted); font-size: 10px; }
+.runtime-config-source { padding: 4px 6px; border: 1px solid var(--border); color: var(--muted); font-size: 8px; white-space: nowrap; }
+.runtime-config-source.override { border-color: var(--accent); color: var(--accent); }
+.runtime-config-item .card-description { margin: 6px 0 10px; }
+.runtime-config-form { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.runtime-config-form .input { min-width: 180px; flex: 1; }
 .access-panel h2 { margin-top: 2px; }
 .access-panel .button-row { align-items: stretch; }
 .access-panel .button-row .input { min-width: 0; flex: 1; }
@@ -313,6 +326,8 @@ a { color: inherit; }
   .rich-button-entry { grid-template-columns: repeat(2, minmax(0, 1fr)) 28px; gap: 7px; }
   .rich-button-field > span { display: block; margin-bottom: 4px; color: var(--muted); font-size: 8px; }
   .rich-button-remove { grid-column: 3; grid-row: 1 / span 2; justify-self: end; }
+  .runtime-config-apply { align-items: stretch; flex-direction: column; }
+  .runtime-config-apply .primary-button { width: 100%; }
 }
 @media (max-width: 500px) {
   .topbar-caption, .owner-label { display: none; }

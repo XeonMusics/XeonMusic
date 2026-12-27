@@ -45,6 +45,10 @@ type DashboardServices struct {
 	Broadcast            func(string, []BroadcastButton) (int, error)
 	ValidateAudioChannel func(int64) error
 	DeliverAudio         func(int64, string, string, string) (int64, error)
+	ReadRuntimeConfig    func() (map[string][]byte, error)
+	SaveRuntimeConfig    func(string, []byte) error
+	DeleteRuntimeConfig  func(string) error
+	RequestRestart       func() error
 }
 
 type chatSettingsView struct {

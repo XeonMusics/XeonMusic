@@ -9,6 +9,7 @@
     chats: [],
     selectedChat: "",
     settings: null,
+    runtimeConfig: null,
     authorizedUsers: [],
     sudoers: [],
     cookieStatus: null,
@@ -137,6 +138,10 @@
   }
 
   async function loadPageData() {
+    if (state.page === "runtime-config") {
+      state.runtimeConfig = await api("/api/runtime-config");
+      return;
+    }
     if (state.page === "cookies") {
       state.cookieStatus = await api("/api/cookies");
       return;
@@ -192,7 +197,7 @@
   }
 
   function sidebar() {
-    const pages = [["overview", "Overview"], ["settings", "Chat settings"], ["access", "Access"], ["broadcast", "Broadcast"], ["cookies", "YouTube cookies"], ["delivery", "Audio delivery"]];
+    const pages = [["overview", "Overview"], ["settings", "Chat settings"], ["access", "Access"], ["broadcast", "Broadcast"], ["cookies", "YouTube cookies"], ["delivery", "Audio delivery"], ["runtime-config", "Bot configuration"]];
     return `<aside class="sidebar">
       <div class="brand-line"><div class="brand-mark" aria-hidden="true">乂</div><div><div class="brand-name">乂𝛆𝛐𝛈𝐌𝛖𝚜𝛊𝛓</div><div class="brand-subtitle">CONTROL CENTER</div></div></div>
       <div class="sidebar-label">Workspace</div>
@@ -245,6 +250,7 @@
   function pageContent() {
     switch (state.page) {
     case "settings": return renderSettings();
+    case "runtime-config": return renderRuntimeConfig();
     case "access": return renderAccess();
     case "broadcast": return renderBroadcast();
     case "cookies": return renderCookies();
@@ -318,6 +324,32 @@
           </select></div>
           <div class="button-row"><button class="primary-button" type="submit">Save settings</button></div>
         </form>` : ""}</section>`;
+  }
+
+  function renderRuntimeConfig() {
+    const settings = state.runtimeConfig ? state.runtimeConfig.settings : [];
+    return `${pageHero("07", "BOT SERVICE", "Bot configuration", "Update supported environment values without editing Render settings. Session strings, database connection/name, encryption key, and Render port stay in Render.")}
+      <section class="settings-panel runtime-config-panel">
+        <div class="callout warning">Values are encrypted in MongoDB. Secret values are never sent back to this page. Save your changes, then apply them once to restart the bot.</div>
+        ${state.runtimeConfig && state.runtimeConfig.restart_pending ? `<div class="runtime-config-apply"><span class="field-help">Saved changes are waiting to be applied.</span><button class="primary-button" type="button" data-action="apply-runtime-config">Apply changes &amp; restart</button></div>` : ""}
+        <div class="runtime-config-list">${settings.map((setting) => {
+          const source = setting.overridden ? "Dashboard override" : "Render value";
+          const placeholder = setting.secret
+            ? (setting.configured ? "Saved value hidden; enter a replacement" : "Enter a value")
+            : "";
+          return `<article class="runtime-config-item">
+            <div class="runtime-config-heading"><div><strong>${esc(setting.key)}</strong><span>${esc(setting.label)}</span></div><span class="runtime-config-source ${setting.overridden ? "override" : ""}">${source}</span></div>
+            <p class="card-description">${esc(setting.description)}</p>
+            <form class="runtime-config-form" data-form="runtime-config">
+              <input type="hidden" name="key" value="${esc(setting.key)}">
+              <input class="input" name="value" type="${setting.secret ? "password" : "text"}" value="${setting.secret ? "" : esc(setting.value)}" placeholder="${esc(placeholder)}" autocomplete="off" aria-label="${esc(setting.label)} value">
+              <button class="secondary-button button-small" type="submit">Save value</button>
+              ${setting.can_clear ? `<button class="secondary-button button-small" type="button" data-action="clear-runtime-config" data-key="${esc(setting.key)}">Set empty</button>` : ""}
+              ${setting.overridden ? `<button class="danger-button button-small" type="button" data-action="reset-runtime-config" data-key="${esc(setting.key)}">Use Render value</button>` : ""}
+            </form>
+          </article>`;
+        }).join("")}</div>
+      </section>`;
   }
 
   function renderAccess() {
@@ -792,6 +824,25 @@
         await loadPageData();
         render();
         notify("Audio delivery history refreshed.");
+      } else if (action === "clear-runtime-config") {
+        await api("/api/runtime-config", {
+          method: "PUT",
+          body: JSON.stringify({ key: button.dataset.key, value: "" }),
+        });
+        state.runtimeConfig = await api("/api/runtime-config");
+        render();
+        notify("Empty value saved. Apply changes to restart the bot.");
+      } else if (action === "reset-runtime-config") {
+        await api(`/api/runtime-config/${encodeURIComponent(button.dataset.key)}`, { method: "DELETE" });
+        state.runtimeConfig = await api("/api/runtime-config");
+        render();
+        notify("Reset to the Render environment value. Apply changes to restart the bot.");
+      } else if (action === "apply-runtime-config") {
+        button.disabled = true;
+        button.textContent = "Restarting…";
+        await api("/api/runtime-config/restart", { method: "POST", body: "{}" });
+        notify("Applying saved configuration and restarting the bot.");
+        setTimeout(() => window.location.reload(), 5000);
       } else if (action === "playback") {
         const command = button.dataset.command;
         if (command === "stop" && !window.confirm("Stop playback and leave this voice chat?")) return;
@@ -875,6 +926,21 @@
         state.settings = saved;
         render();
         notify("Chat settings saved.");
+      } else if (kind === "runtime-config") {
+        const key = String(data.get("key") || "");
+        const value = String(data.get("value") || "");
+        const setting = state.runtimeConfig && state.runtimeConfig.settings.find((item) => item.key === key);
+        if (setting && setting.secret && !value) {
+          notify("Enter a new secret value, or use the clear/reset action.", "error");
+          return;
+        }
+        await api("/api/runtime-config", {
+          method: "PUT",
+          body: JSON.stringify({ key, value }),
+        });
+        state.runtimeConfig = await api("/api/runtime-config");
+        render();
+        notify("Value saved. Apply changes to restart the bot.");
       } else if (kind === "add-authorized") {
         state.authorizedUsers = await api(`/api/chats/${encodeURIComponent(state.selectedChat)}/authorized-users`, {
           method: "POST", body: JSON.stringify({ user_id: String(data.get("user_id")).trim() }),

@@ -33,7 +33,7 @@ var (
 	StringSessions = getEnvStrings("STRING_SESSIONS")
 
 	// Optional
-	DBName        = getEnv("DB_NAME", "Yukki")
+	DBName        = getEnv("DB_NAME", "Xeon")
 	LoggerID      = getEnvInt64("LOGGER_ID", 0)
 	OwnerID       = getEnvInt64("OWNER_ID", 0)
 	DisableColour = getEnvBool("DISABLE_COLOUR", false)
@@ -89,10 +89,20 @@ func Load() error {
 		}
 	}
 
-	if err := validateConfig(); err != nil {
+	if err := validateBootstrapConfig(); err != nil {
 		return err
 	}
 
+	return nil
+}
+
+func validateBootstrapConfig() error {
+	if MongoURI == "" {
+		return errors.New("MONGO_DB_URI is required")
+	}
+	if len(StringSessions) == 0 {
+		return errors.New("STRING_SESSIONS (or STRING_SESSION) is required")
+	}
 	return nil
 }
 
@@ -101,11 +111,9 @@ func validateConfig() error {
 		ok  bool
 		msg string
 	}{
-		{APIID != 0, "API_ID is required"},
+		{APIID > 0, "API_ID is required"},
 		{APIHash != "", "API_HASH is required"},
 		{Token != "", "BOT_TOKEN (or TOKEN) is required"},
-		{MongoURI != "", "MONGO_DB_URI is required"},
-		{len(StringSessions) > 0, "STRING_SESSIONS (or STRING_SESSION) is required"},
 	}
 
 	for _, check := range checks {
