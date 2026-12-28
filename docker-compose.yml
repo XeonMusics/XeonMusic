@@ -6,6 +6,11 @@ services:
     container_name: xeonmusic
     env_file:
       - .env
+    volumes:
+      - cookies_data:/app/config/cookies
     ports:
       - "${PORT:-8000}:${PORT:-8000}"
     restart: unless-stopped
+
+volumes:
+  cookies_data:

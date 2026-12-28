@@ -15,7 +15,7 @@
 
 Sign in to the music dashboard, open **YouTube cookies**, choose a Netscape-format `cookies.txt` export, and select **Save and use for downloads**. The uploaded file takes priority over other cookie files and applies to future downloads without a bot restart or changes to `.env` or GitHub. The dashboard never displays the cookie contents.
 
-Cookies are stored on the bot host in `config/cookies/dashboard-upload.txt` and persist across restarts as long as that directory persists. If your deployment uses an ephemeral filesystem, use persistent storage or the remote option below.
+Cookies are stored on the bot host in `config/cookies/dashboard-upload.txt` and persist across restarts as long as that directory persists. The repository's Docker Compose setup mounts a named `cookies_data` volume at this directory, so uploaded cookies survive container recreation. `docker compose down -v` removes that volume and its cookies. If your deployment uses an ephemeral filesystem, use persistent storage or the remote option below.
 
 The same dashboard page also has a write-only **Remote COOKIES_LINK** field and an **Open Batbin** button. Add one or more HTTPS Batbin paste links; the dashboard downloads and validates the cookie files immediately. Dashboard links take priority over environment links, and the link values are not returned to the browser. These settings are stored on the bot host, so persistent storage is needed if the host has an ephemeral filesystem.
 
