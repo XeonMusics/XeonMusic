@@ -54,6 +54,28 @@ import (
 var dashboardChatTitles sync.Map
 var errRestartRequested = errors.New("dashboard requested process restart")
 
+type replaceableHandler struct {
+	mu      sync.RWMutex
+	handler http.Handler
+}
+
+func newReplaceableHandler(handler http.Handler) *replaceableHandler {
+	return &replaceableHandler{handler: handler}
+}
+
+func (h *replaceableHandler) Set(handler http.Handler) {
+	h.mu.Lock()
+	h.handler = handler
+	h.mu.Unlock()
+}
+
+func (h *replaceableHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h.mu.RLock()
+	handler := h.handler
+	h.mu.RUnlock()
+	handler.ServeHTTP(w, r)
+}
+
 func main() {
 	if err := run(); err != nil {
 		if errors.Is(err, errRestartRequested) {
@@ -82,6 +104,9 @@ func run() error {
 	if err := refreshDirs(); err != nil {
 		return fmt.Errorf("failed to refresh directories: %w", err)
 	}
+
+	dashboardRoute := newReplaceableHandler(dashboard.StartingHandler())
+	server := startHTTPServer(dashboardRoute)
 
 	utils.Log.Debug("Initializing MongoDB...")
 
@@ -126,9 +151,6 @@ func run() error {
 		return fmt.Errorf("failed to init assistants: %w", err)
 	}
 
-	var (
-		dashboardHandler http.Handler
-	)
 	botInfo := core.Bot.Me()
 	var primaryBotID int64
 	var primaryBotUsername string
@@ -183,16 +205,15 @@ func run() error {
 		},
 	)
 	if dashboardErr != nil {
-		dashboardHandler = dashboard.SetupRequiredHandler(dashboardErr)
+		dashboardRoute.Set(dashboard.SetupRequiredHandler(dashboardErr))
 	} else {
-		dashboardHandler = dashboardServer.Handler()
+		dashboardRoute.Set(dashboardServer.Handler())
 	}
 
 	modules.Init(core.Bot, core.Assistants)
 
 	enableInlineMode(core.Bot)
 
-	server := startHTTPServer(dashboardHandler)
 	botIdle := make(chan struct{})
 	go func() {
 		core.Bot.Idle()
