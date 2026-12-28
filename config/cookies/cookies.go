@@ -145,35 +145,47 @@ func loadCookieFiles() ([]string, error) {
 }
 
 func GetRandomCookieFile() (string, error) {
-	files, err := loadCookieFiles()
+	files, err := GetCookieFiles()
 	if err != nil {
-		utils.Log.Warnf("Failed to load cookie cache: %v", err)
 		return "", err
-	}
-
-	for _, file := range files {
-		if filepath.Base(file) == dashboardCookieFile {
-			return file, nil
-		}
 	}
 	if len(files) == 0 {
 		utils.Log.Warn("No cookie files available")
 		return "", nil
 	}
+	return files[0], nil
+}
 
+// GetCookieFiles returns cookie files in preference order for retrying rejected cookies.
+func GetCookieFiles() ([]string, error) {
+	files, err := loadCookieFiles()
+	if err != nil {
+		utils.Log.Warnf("Failed to load cookie cache: %v", err)
+		return nil, err
+	}
+
+	var preferred, dashboardLinks, fallbackFiles []string
 	remoteDir := filepath.Clean(filepath.Join(cookieDir, dashboardCookieLinksDir))
-	var dashboardLinks, fallbackFiles []string
 	for _, file := range files {
-		if filepath.Clean(filepath.Dir(file)) == remoteDir {
+		if filepath.Base(file) == dashboardCookieFile {
+			preferred = append(preferred, file)
+		} else if filepath.Clean(filepath.Dir(file)) == remoteDir {
 			dashboardLinks = append(dashboardLinks, file)
 		} else {
 			fallbackFiles = append(fallbackFiles, file)
 		}
 	}
-	if len(dashboardLinks) > 0 {
-		return dashboardLinks[rand.Intn(len(dashboardLinks))], nil
-	}
-	return fallbackFiles[rand.Intn(len(fallbackFiles))], nil
+	rand.Shuffle(len(dashboardLinks), func(i, j int) {
+		dashboardLinks[i], dashboardLinks[j] = dashboardLinks[j], dashboardLinks[i]
+	})
+	rand.Shuffle(len(fallbackFiles), func(i, j int) {
+		fallbackFiles[i], fallbackFiles[j] = fallbackFiles[j], fallbackFiles[i]
+	})
+	ordered := make([]string, 0, len(files))
+	ordered = append(ordered, preferred...)
+	ordered = append(ordered, dashboardLinks...)
+	ordered = append(ordered, fallbackFiles...)
+	return ordered, nil
 }
 
 func AvailableCookieFileCount() (int, error) {

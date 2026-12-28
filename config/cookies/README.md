@@ -64,7 +64,7 @@ The bot automatically picks a **random** `.txt` file each time.
 <summary><b>"Sign in to confirm you're not a bot"</b></summary>
 
 Your cookies have expired or were exported incorrectly.
-<br>→ Re-export fresh cookies from your browser and update the Batbin paste or local file.
+<br>→ When multiple cookie files are configured, the bot tries each one. If they are all rejected, re-export fresh cookies from your browser and update the Batbin paste or local file; the bot cannot renew revoked cookies.
 </details>
 
 <details>

@@ -180,6 +180,48 @@ func TestDashboardRemoteLinksTakePriorityOverFallbackFiles(t *testing.T) {
 	}
 }
 
+func TestGetCookieFilesReturnsAllFilesInPreferenceOrder(t *testing.T) {
+	originalDir := cookieDir
+	cookieDir = t.TempDir()
+	t.Cleanup(func() { cookieDir = originalDir })
+
+	fallback := filepath.Join(cookieDir, "environment.txt")
+	if err := os.WriteFile(fallback, []byte("fallback"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveDashboardCookie([]byte("# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t1893456000\tCONSENT\tYES\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(cookieDir, dashboardCookieLinksDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	remote := filepath.Join(cookieDir, dashboardCookieLinksDir, "dashboard-link.txt")
+	if err := os.WriteFile(remote, []byte("remote"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeDashboardCookieLinks([]string{"https://batbin.me/dashboard-link"}); err != nil {
+		t.Fatal(err)
+	}
+
+	files, err := GetCookieFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		filepath.Join(cookieDir, dashboardCookieFile),
+		remote,
+		fallback,
+	}
+	if len(files) != len(want) {
+		t.Fatalf("cookie files = %v, want %v", files, want)
+	}
+	for index := range want {
+		if files[index] != want[index] {
+			t.Fatalf("cookie files = %v, want preference order %v", files, want)
+		}
+	}
+}
+
 func TestAvailableCookieFileCount(t *testing.T) {
 	originalDir := cookieDir
 	cookieDir = t.TempDir()

@@ -177,17 +177,18 @@ func (y *YtdlpPlatform) Download(
 		)
 	}
 
-	cookieFile := ""
+	var cookieFiles []string
 	if y.isYouTubeURL(track.URL) {
-		cookieFile, _ = cookies.GetRandomCookieFile()
+		cookieFiles, _ = cookies.GetCookieFiles()
 	}
 
 	argsWithoutCookies := append(append([]string(nil), args...), "--", safeURL)
-	argsWithCookies := append([]string(nil), args...)
-	if cookieFile != "" {
-		argsWithCookies = append(argsWithCookies, "--cookies", cookieFile)
+	argsWithCookies := make([][]string, 0, len(cookieFiles))
+	for _, cookieFile := range cookieFiles {
+		withCookie := append(append([]string(nil), args...), "--cookies", cookieFile)
+		withCookie = append(withCookie, "--", safeURL)
+		argsWithCookies = append(argsWithCookies, withCookie)
 	}
-	argsWithCookies = append(argsWithCookies, "--", safeURL)
 
 	runDownload := func(args []string) (string, string, error) {
 		var stdout, stderr bytes.Buffer
@@ -210,7 +211,6 @@ func (y *YtdlpPlatform) Download(
 		cleanupPartialFiles,
 		argsWithCookies,
 		argsWithoutCookies,
-		cookieFile != "",
 	)
 
 	if err != nil {
@@ -237,16 +237,32 @@ func runYtDlpWithCookieFallback(
 	ctx context.Context,
 	run func([]string) (string, string, error),
 	cleanup func(),
-	argsWithCookies, argsWithoutCookies []string,
-	hasCookies bool,
+	argsWithCookies [][]string,
+	argsWithoutCookies []string,
 ) (string, string, error) {
-	stdout, stderr, err := run(argsWithCookies)
-	if err == nil || !hasCookies || isDownloadCancelled(err) || ctx.Err() != nil || isYtDlpAuthenticationError(stderr) {
-		return stdout, stderr, err
+	if len(argsWithCookies) == 0 {
+		return run(argsWithoutCookies)
 	}
 
-	utils.Log.Warn("YtDlp: download with cookies failed; retrying without cookies")
-	cleanup()
+	for index, args := range argsWithCookies {
+		stdout, stderr, err := run(args)
+		if err == nil || isDownloadCancelled(err) || (ctx != nil && ctx.Err() != nil) {
+			return stdout, stderr, err
+		}
+		if isYtDlpAuthenticationError(stderr) {
+			if index+1 < len(argsWithCookies) {
+				utils.Log.Warnf("YtDlp: cookie file %d was rejected; trying another configured cookie", index+1)
+				cleanup()
+				continue
+			}
+			return stdout, stderr, err
+		}
+
+		utils.Log.Warn("YtDlp: download with cookies failed; retrying without cookies")
+		cleanup()
+		return run(argsWithoutCookies)
+	}
+
 	return run(argsWithoutCookies)
 }
 
@@ -276,24 +292,39 @@ func (y *YtdlpPlatform) extractMetadata(urlStr string) (*ytdlpInfo, error) {
 		"--no-warnings", "--no-check-certificate",
 	}
 
+	var cookieFiles []string
 	if y.isYouTubeURL(urlStr) {
-		if cf, err := cookies.GetRandomCookieFile(); err == nil && cf != "" {
-			args = append(args, "--cookies", cf)
-		}
+		cookieFiles, _ = cookies.GetCookieFiles()
 	}
 
-	args = append(args, "--", urlStr)
-
-	var stdout, stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, "yt-dlp", args...)
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("metadata extraction failed: %w\n%s", err, stderr.String())
+	argsWithoutCookies := append(append([]string(nil), args...), "--", urlStr)
+	argsWithCookies := make([][]string, 0, len(cookieFiles))
+	for _, cookieFile := range cookieFiles {
+		withCookie := append(append([]string(nil), args...), "--cookies", cookieFile)
+		withCookie = append(withCookie, "--", urlStr)
+		argsWithCookies = append(argsWithCookies, withCookie)
 	}
 
-	trimmed := strings.TrimSpace(stdout.String())
+	run := func(args []string) (string, string, error) {
+		var stdout, stderr bytes.Buffer
+		cmd := exec.CommandContext(ctx, "yt-dlp", args...)
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		err := cmd.Run()
+		return stdout.String(), stderr.String(), err
+	}
+	stdoutText, stderrText, err := runYtDlpWithCookieFallback(
+		ctx,
+		run,
+		func() {},
+		argsWithCookies,
+		argsWithoutCookies,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("metadata extraction failed: %w\n%s", err, stderrText)
+	}
+
+	trimmed := strings.TrimSpace(stdoutText)
 	if trimmed == "" {
 		return nil, errors.New("yt-dlp produced empty metadata")
 	}

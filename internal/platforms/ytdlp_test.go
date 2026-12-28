@@ -17,8 +17,8 @@ func TestRunYtDlpWithCookieFallback(t *testing.T) {
 		wantCleanups  int
 	}{
 		{name: "retries without cookies", hasCookies: true, wantRuns: 2, wantCleanups: 1},
-		{name: "does not retry without cookies", wantRuns: 1},
-		{name: "does not retry authentication failure", hasCookies: true, authFailure: true, wantRuns: 1},
+		{name: "runs without cookies when none configured", wantRuns: 1},
+		{name: "does not retry authentication failure without another cookie", hasCookies: true, authFailure: true, wantRuns: 1},
 		{name: "does not retry after cancellation", hasCookies: true, cancelContext: true, wantRuns: 1},
 	}
 
@@ -28,11 +28,14 @@ func TestRunYtDlpWithCookieFallback(t *testing.T) {
 			defer cancel()
 
 			var runs, cleanups int
-			withCookies := []string{"--cookies", "cookies.txt"}
+			cookieArgs := [][]string(nil)
+			if tt.hasCookies {
+				cookieArgs = [][]string{{"--cookies", "cookies.txt"}}
+			}
 			withoutCookies := []string{"--no-cookies"}
 			run := func(args []string) (string, string, error) {
 				runs++
-				if runs == 1 {
+				if runs == 1 && tt.hasCookies {
 					if tt.cancelContext {
 						cancel()
 					}
@@ -52,9 +55,8 @@ func TestRunYtDlpWithCookieFallback(t *testing.T) {
 				ctx,
 				run,
 				func() { cleanups++ },
-				withCookies,
+				cookieArgs,
 				withoutCookies,
-				tt.hasCookies,
 			)
 			if tt.cancelContext {
 				if err == nil {
@@ -67,8 +69,8 @@ func TestRunYtDlpWithCookieFallback(t *testing.T) {
 				if stderr != "ERROR: Sign in to confirm you're not a bot" {
 					t.Fatalf("authentication stderr = %q", stderr)
 				}
-			} else if tt.hasCookies && err != nil {
-				t.Fatalf("fallback returned error: %v", err)
+			} else if err != nil {
+				t.Fatalf("download fallback returned error: %v", err)
 			}
 			if got := runs; got != tt.wantRuns {
 				t.Errorf("runs = %d, want %d", got, tt.wantRuns)
@@ -76,9 +78,49 @@ func TestRunYtDlpWithCookieFallback(t *testing.T) {
 			if got := cleanups; got != tt.wantCleanups {
 				t.Errorf("cleanups = %d, want %d", got, tt.wantCleanups)
 			}
-			if tt.hasCookies && !tt.cancelContext && !tt.authFailure && stdout != "downloaded" {
+			if !tt.cancelContext && !tt.authFailure && stdout != "downloaded" {
 				t.Errorf("stdout = %q, want downloaded", stdout)
 			}
 		})
+	}
+}
+
+func TestRunYtDlpWithCookieFallbackRetriesAnotherCookieAfterAuthFailure(t *testing.T) {
+	withCookies := [][]string{
+		{"--cookies", "first.txt"},
+		{"--cookies", "second.txt"},
+	}
+	withoutCookies := []string{"--no-cookies"}
+	var runs, cleanups int
+
+	stdout, _, err := runYtDlpWithCookieFallback(
+		context.Background(),
+		func(args []string) (string, string, error) {
+			runs++
+			switch runs {
+			case 1:
+				if !reflect.DeepEqual(args, withCookies[0]) {
+					t.Fatalf("first attempt args = %v, want %v", args, withCookies[0])
+				}
+				return "", "Sign in to confirm you're not a bot", errors.New("authentication failed")
+			case 2:
+				if !reflect.DeepEqual(args, withCookies[1]) {
+					t.Fatalf("second attempt args = %v, want %v", args, withCookies[1])
+				}
+				return "downloaded", "", nil
+			default:
+				t.Fatalf("unexpected yt-dlp attempt with args %v", args)
+				return "", "", errors.New("unexpected attempt")
+			}
+		},
+		func() { cleanups++ },
+		withCookies,
+		withoutCookies,
+	)
+	if err != nil {
+		t.Fatalf("alternate cookie retry failed: %v", err)
+	}
+	if stdout != "downloaded" || runs != 2 || cleanups != 1 {
+		t.Fatalf("result = (%q, runs=%d, cleanups=%d), want downloaded with 2 runs and 1 cleanup", stdout, runs, cleanups)
 	}
 }
