@@ -59,6 +59,11 @@ Variable names are **case-insensitive** and **underscores are optional** —
 | :--- | :--- | :--- |
 | `FALLEN_API_KEY` | `""` | API key for [Fallen API](https://beta.fallenapi.fun) YouTube downloader |
 | `FALLEN_API_URL` | `https://beta.fallenapi.fun` | Base URL for Fallen API |
+| `RABBIT_API_KEY` | `""` | Rabbit API key. When configured, Rabbit is tried before yt-dlp for audio downloads; yt-dlp remains the fallback. |
+| `RABBIT_API_KEY_PARAM` | `key` | Query parameter Rabbit expects for `RABBIT_API_KEY` |
+| `RABBIT_API_URL` | `https://rabbitapi.zone.id` | Rabbit API base URL |
+
+Rabbit handles text searches through `/api/play?q=...` and YouTube URLs through `/api/song?url=...`. Its returned audio file is downloaded and passed through the normal Telegram voice-chat playback queue. Configure the key and restart the bot to enable it.
 
 ---
 

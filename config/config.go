@@ -33,12 +33,15 @@ var (
 	StringSessions = getEnvStrings("STRING_SESSIONS")
 
 	// Optional
-	DBName        = getEnv("DB_NAME", "Xeon")
-	LoggerID      = getEnvInt64("LOGGER_ID", 0)
-	OwnerID       = getEnvInt64("OWNER_ID", 0)
-	DisableColour = getEnvBool("DISABLE_COLOUR", false)
-	FallenAPIURL  = getEnv("FALLEN_API_URL", "https://beta.fallenapi.fun")
-	FallenAPIKey  = getEnv("FALLEN_API_KEY")
+	DBName            = getEnv("DB_NAME", "Xeon")
+	LoggerID          = getEnvInt64("LOGGER_ID", 0)
+	OwnerID           = getEnvInt64("OWNER_ID", 0)
+	DisableColour     = getEnvBool("DISABLE_COLOUR", false)
+	FallenAPIURL      = getEnv("FALLEN_API_URL", "https://beta.fallenapi.fun")
+	FallenAPIKey      = getEnv("FALLEN_API_KEY")
+	RabbitAPIURL      = getEnv("RABBIT_API_URL", "https://rabbitapi.zone.id")
+	RabbitAPIKey      = getEnv("RABBIT_API_KEY")
+	RabbitAPIKeyParam = getEnv("RABBIT_API_KEY_PARAM", "key")
 
 	DefaultLang    = getEnv("DEFAULT_LANG", "en")
 	DurationLimit  = getEnvInt("DURATION_LIMIT", 7200)
