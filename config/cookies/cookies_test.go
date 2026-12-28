@@ -1,10 +1,19 @@
 package cookies
 
 import (
+	"bytes"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+type cookieRoundTripper func(*http.Request) (*http.Response, error)
+
+func (roundTrip cookieRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {
+	return roundTrip(request)
+}
 
 func TestDashboardCookieUpdateTakesPriorityAndClearRestoresFallback(t *testing.T) {
 	originalDir := cookieDir
@@ -62,6 +71,7 @@ func TestDashboardCookieLinkParsingAndValidation(t *testing.T) {
 	}{
 		{value: "https://batbin.me/clivias", id: "clivias", url: "https://batbin.me/clivias", valid: true},
 		{value: "https://www.batbin.me/paste_123", id: "paste_123", url: "https://batbin.me/paste_123", valid: true},
+		{value: "https://batbin.me/raw/paste-123", id: "paste-123", url: "https://batbin.me/paste-123", valid: true},
 		{value: "paste-123", id: "paste-123", url: "https://batbin.me/paste-123", valid: true},
 		{value: "http://batbin.me/paste", valid: false},
 		{value: "https://example.com/paste", valid: false},
@@ -83,6 +93,35 @@ func TestDashboardCookieLinkParsingAndValidation(t *testing.T) {
 	}
 	if err := ValidateDashboardCookieLinks([]string{"https://batbin.me/a", "https://batbin.me/b"}); err != nil {
 		t.Fatalf("valid Batbin links were rejected: %v", err)
+	}
+}
+
+func TestDownloadCookieFileUsesBatbinRawPasteEndpoint(t *testing.T) {
+	originalDir := cookieDir
+	cookieDir = t.TempDir()
+	t.Cleanup(func() { cookieDir = originalDir })
+
+	originalClient := client
+	client = &http.Client{
+		Transport: cookieRoundTripper(func(request *http.Request) (*http.Response, error) {
+			if got, want := request.URL.String(), "https://batbin.me/raw/paste-123"; got != want {
+				t.Fatalf("request URL = %q, want %q", got, want)
+			}
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Body:       io.NopCloser(bytes.NewReader([]byte("# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t1893456000\tCONSENT\tYES\n"))),
+				Header:     make(http.Header),
+				Request:    request,
+			}, nil
+		}),
+	}
+	t.Cleanup(func() { client = originalClient })
+
+	if err := downloadCookieFile("https://batbin.me/paste-123", cookieDir); err != nil {
+		t.Fatalf("download cookie file: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(cookieDir, "paste-123.txt")); err != nil {
+		t.Fatalf("raw paste was not cached: %v", err)
 	}
 }
 

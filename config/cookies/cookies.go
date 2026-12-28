@@ -81,7 +81,7 @@ func Initialize() {
 }
 
 func downloadCookieFile(link, directory string) error {
-	id, rawURL, err := parseBatbinCookieLink(link)
+	id, _, err := parseBatbinCookieLink(link)
 	if err != nil {
 		return err
 	}
@@ -89,7 +89,7 @@ func downloadCookieFile(link, directory string) error {
 		return fmt.Errorf("create cookie cache directory: %w", err)
 	}
 
-	request, err := http.NewRequest(http.MethodGet, rawURL, nil)
+	request, err := http.NewRequest(http.MethodGet, "https://batbin.me/raw/"+id, nil)
 	if err != nil {
 		return errors.New("create remote cookie request")
 	}
@@ -391,6 +391,7 @@ func parseBatbinCookieLink(value string) (string, string, error) {
 			return "", "", errors.New("only HTTPS Batbin paste links are supported")
 		}
 		id = strings.Trim(parsed.EscapedPath(), "/")
+		id = strings.TrimPrefix(id, "raw/")
 		if strings.Contains(id, "/") {
 			return "", "", errors.New("Batbin link must contain one paste ID")
 		}
