@@ -797,14 +797,14 @@ download_progress: |
   <b>Elapsed:</b> {elapsed}
 stream_play_fail: "{emoji:❌} Failed to play the song."
 stream_now_playing: |
-  <b>{emoji:🎵} Now Playing:</b>
+  <b>{emoji:🎵} 𝐍𝐨𝐰 𝐒𝐭𝐫𝐞𝐚𝐦𝐢𝐧𝐠:</b>
 
   <b>▫ Track:</b> <a href="{url}">{title}</a>
   <b>▫ Duration:</b> {duration}
   <b>▫ Played by:</b> {by}
 
 stream_now_playing_rich: |
-  <h3>Now Streaming</h3>
+  <h3>𝐍𝐨𝐰 𝐒𝐭𝐫𝐞𝐚𝐦𝐢𝐧𝐠:</h3>
   <aside><b><a href="{url}">{title}</a></b></aside>
   <table bordered striped compact>
   <tr><td><b>Duration</b></td><td><code>{duration}</code></td></tr>
