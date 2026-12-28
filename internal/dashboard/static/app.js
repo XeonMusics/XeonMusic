@@ -423,6 +423,7 @@
   function renderCookies() {
     const configured = Boolean(state.cookieStatus && state.cookieStatus.has_cookies);
     const remoteLinksConfigured = Boolean(state.cookieStatus && state.cookieStatus.has_remote_links);
+    const availableCookieCount = Number(state.cookieStatus && state.cookieStatus.available_cookie_count) || 0;
     const updatedAt = configured && state.cookieStatus.updated_at
       ? new Date(state.cookieStatus.updated_at).toLocaleString()
       : "";
@@ -431,11 +432,14 @@
       : "";
     return `${pageHero("05", "DOWNLOAD AUTHENTICATION", "YouTube cookies", "Upload a fresh Netscape cookie export for future music downloads.")}
       <section class="cookie-settings-panel">
-        <div class="cookie-status-card"><span class="connection-dot"></span><div><strong>${configured ? "Dashboard cookies are active" : "No dashboard cookie uploaded"}</strong>
+        <div class="cookie-status-card"><span class="connection-dot ${configured ? "" : "inactive"}"></span><div><strong>${configured ? "Dashboard cookies are active" : "No dashboard cookie uploaded"}</strong>
           <small>${configured ? `Updated ${esc(updatedAt)}` : "Existing COOKIES_LINK or local cookie files are still used."}</small></div></div>
         <div class="cookie-status-card"><span class="connection-dot ${remoteLinksConfigured ? "" : "inactive"}"></span><div>
           <strong>${remoteLinksConfigured ? `${esc(state.cookieStatus.remote_link_count)} remote COOKIES_LINK entr${state.cookieStatus.remote_link_count === 1 ? "y" : "ies"} active` : "No dashboard remote cookie links configured"}</strong>
           <small>${remoteLinksConfigured ? `Updated ${esc(remoteLinksUpdatedAt)}. Link values are write-only.` : "Add Batbin paste links below; their values are never shown back."}</small></div></div>
+        <div class="cookie-status-card"><span class="connection-dot ${availableCookieCount > 0 ? "" : "inactive"}"></span><div>
+          <strong>${availableCookieCount > 0 ? `${availableCookieCount} cookie file${availableCookieCount === 1 ? "" : "s"} detected` : "No cookie files detected"}</strong>
+          <small>${availableCookieCount > 0 ? "Cookie files are available to yt-dlp; expired or invalid cookies can still be rejected." : "Upload a cookie file, add dashboard remote links, or check COOKIES_LINK and local files."}</small></div></div>
         <form class="form-grid cookie-upload-form" data-form="cookie-links">
           <div class="field"><label for="cookie-links">Remote COOKIES_LINK</label><textarea class="textarea" id="cookie-links" name="links" maxlength="12000" placeholder="https://batbin.me/paste_id"></textarea>
             <div class="field-help">Paste one or more HTTPS Batbin links, separated by spaces or new lines. Each paste must contain a Netscape-format cookie file.</div></div>

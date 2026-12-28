@@ -176,6 +176,14 @@ func GetRandomCookieFile() (string, error) {
 	return fallbackFiles[rand.Intn(len(fallbackFiles))], nil
 }
 
+func AvailableCookieFileCount() (int, error) {
+	files, err := loadCookieFiles()
+	if err != nil {
+		return 0, err
+	}
+	return len(files), nil
+}
+
 func DashboardCookieStatus() (bool, time.Time, error) {
 	info, err := os.Stat(filepath.Join(cookieDir, dashboardCookieFile))
 	if errors.Is(err, os.ErrNotExist) {

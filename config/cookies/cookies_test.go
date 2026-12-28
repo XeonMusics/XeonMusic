@@ -141,6 +141,25 @@ func TestDashboardRemoteLinksTakePriorityOverFallbackFiles(t *testing.T) {
 	}
 }
 
+func TestAvailableCookieFileCount(t *testing.T) {
+	originalDir := cookieDir
+	cookieDir = t.TempDir()
+	t.Cleanup(func() { cookieDir = originalDir })
+
+	count, err := AvailableCookieFileCount()
+	if err != nil || count != 0 {
+		t.Fatalf("available cookie file count = (%d, %v), want (0, nil)", count, err)
+	}
+
+	if err := os.WriteFile(filepath.Join(cookieDir, "local.txt"), []byte("cookies"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	count, err = AvailableCookieFileCount()
+	if err != nil || count != 1 {
+		t.Fatalf("available cookie file count = (%d, %v), want (1, nil)", count, err)
+	}
+}
+
 func TestValidateCookieContents(t *testing.T) {
 	valid := []byte("# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t1893456000\tCONSENT\tYES\n")
 	if err := ValidateCookieContents(valid); err != nil {

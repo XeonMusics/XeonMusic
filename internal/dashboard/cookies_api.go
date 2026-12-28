@@ -40,10 +40,16 @@ func (s *Server) getPrimaryCookies(w http.ResponseWriter, r *http.Request) {
 		writeInternalError(w, "read dashboard cookie link status", err)
 		return
 	}
+	availableCookieCount, err := cookiefiles.AvailableCookieFileCount()
+	if err != nil {
+		writeInternalError(w, "read available cookie file count", err)
+		return
+	}
 	result := map[string]any{
-		"has_cookies":       configured,
-		"has_remote_links":  hasRemoteLinks,
-		"remote_link_count": linkCount,
+		"has_cookies":            configured,
+		"has_remote_links":       hasRemoteLinks,
+		"remote_link_count":      linkCount,
+		"available_cookie_count": availableCookieCount,
 	}
 	if configured {
 		result["updated_at"] = updatedAt.UTC().Format(time.RFC3339)
