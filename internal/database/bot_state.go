@@ -39,10 +39,62 @@ type BotState struct {
 	LoggerEnabled          bool       `bson:"logger"`
 	Maintenance            bool       `bson:"maintenance"`
 	AudioDeliveryChannelID int64      `bson:"audio_delivery_channel_id,omitempty"`
+	EncryptedPrimaryCookie []byte     `bson:"encrypted_primary_cookie,omitempty"`
+	EncryptedCookieLinks   []byte     `bson:"encrypted_cookie_links,omitempty"`
 
 	// runtime indexes for fast lookup
 	servedUsersMap map[int64]struct{} `bson:"-"`
 	servedChatsMap map[int64]struct{} `bson:"-"`
+}
+
+type PrimaryCookieData struct {
+	Cookie []byte
+	Links  []byte
+}
+
+func LoadPrimaryCookieData() (PrimaryCookieData, error) {
+	state, err := getBotState()
+	if err != nil {
+		return PrimaryCookieData{}, err
+	}
+	return PrimaryCookieData{
+		Cookie: append([]byte(nil), state.EncryptedPrimaryCookie...),
+		Links:  append([]byte(nil), state.EncryptedCookieLinks...),
+	}, nil
+}
+
+func SavePrimaryCookie(encrypted []byte) error {
+	return modifyBotState(func(state *BotState) bool {
+		state.EncryptedPrimaryCookie = append([]byte(nil), encrypted...)
+		return true
+	})
+}
+
+func ClearPrimaryCookie() error {
+	return modifyBotState(func(state *BotState) bool {
+		if len(state.EncryptedPrimaryCookie) == 0 {
+			return false
+		}
+		state.EncryptedPrimaryCookie = nil
+		return true
+	})
+}
+
+func SavePrimaryCookieLinks(encrypted []byte) error {
+	return modifyBotState(func(state *BotState) bool {
+		state.EncryptedCookieLinks = append([]byte(nil), encrypted...)
+		return true
+	})
+}
+
+func ClearPrimaryCookieLinks() error {
+	return modifyBotState(func(state *BotState) bool {
+		if len(state.EncryptedCookieLinks) == 0 {
+			return false
+		}
+		state.EncryptedCookieLinks = nil
+		return true
+	})
 }
 
 const botStateCacheKey = "bot_state"

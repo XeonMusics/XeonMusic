@@ -21,8 +21,12 @@ func testServer(t *testing.T) *Server {
 	t.Helper()
 	key := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))
 	server, err := NewServer(42, 99, "primary_music_bot", key, "owner", "correct-horse", DashboardServices{
-		ActiveRooms: func() ([]ActiveRoomView, error) { return []ActiveRoomView{}, nil },
-		Broadcast:   func(string, []BroadcastButton) (int, error) { return 2, nil },
+		ActiveRooms:        func() ([]ActiveRoomView, error) { return []ActiveRoomView{}, nil },
+		Broadcast:          func(string, []BroadcastButton) (int, error) { return 2, nil },
+		SavePrimaryCookie:  func([]byte) error { return nil },
+		ClearPrimaryCookie: func() error { return nil },
+		SaveCookieLinks:    func([]byte) error { return nil },
+		ClearCookieLinks:   func() error { return nil },
 	})
 	if err != nil {
 		t.Fatal(err)

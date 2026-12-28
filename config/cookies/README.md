@@ -15,9 +15,9 @@
 
 Sign in to the music dashboard, open **YouTube cookies**, choose a Netscape-format `cookies.txt` export, and select **Save and use for downloads**. The uploaded file takes priority over other cookie files and applies to future downloads without a bot restart or changes to `.env` or GitHub. The dashboard never displays the cookie contents.
 
-Cookies are stored on the bot host in `config/cookies/dashboard-upload.txt` and persist across restarts as long as that directory persists. The repository's Docker Compose setup mounts a named `cookies_data` volume at this directory, so uploaded cookies survive container recreation. `docker compose down -v` removes that volume and its cookies. If your deployment uses an ephemeral filesystem, use persistent storage or the remote option below.
+Cookies are stored on the bot host in `config/cookies/dashboard-upload.txt`. Dashboard uploads and remote-link settings are also encrypted in MongoDB, so they are restored after a container restart or redeployment. The repository's Docker Compose setup also mounts a named `cookies_data` volume at this directory. `docker compose down -v` removes that volume; MongoDB restoration still preserves dashboard-managed cookies. If your deployment uses an ephemeral filesystem, keep MongoDB configured and use a stable `DASHBOARD_MASTER_KEY`.
 
-The same dashboard page also has a write-only **Remote COOKIES_LINK** field and an **Open Batbin** button. Add one or more HTTPS Batbin paste links; the dashboard downloads and validates the cookie files immediately. Dashboard links take priority over environment links, and the link values are not returned to the browser. These settings are stored on the bot host, so persistent storage is needed if the host has an ephemeral filesystem.
+The same dashboard page also has a write-only **Remote COOKIES_LINK** field and an **Open Batbin** button. Add one or more HTTPS Batbin paste links; the dashboard downloads and validates the cookie files immediately. Dashboard links take priority over environment links, and the link values are not returned to the browser. Dashboard-managed links are encrypted in MongoDB and restored after a restart.
 
 ---
 

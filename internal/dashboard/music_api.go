@@ -48,6 +48,10 @@ type DashboardServices struct {
 	ReadRuntimeConfig    func() (map[string][]byte, error)
 	SaveRuntimeConfig    func(string, []byte) error
 	DeleteRuntimeConfig  func(string) error
+	SavePrimaryCookie    func([]byte) error
+	ClearPrimaryCookie   func() error
+	SaveCookieLinks      func([]byte) error
+	ClearCookieLinks     func() error
 	RequestRestart       func() error
 }
 

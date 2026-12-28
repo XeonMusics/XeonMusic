@@ -104,6 +104,9 @@ func run() error {
 		return fmt.Errorf("failed to apply dashboard config overrides: %w", err)
 	}
 	cookiefiles.Initialize()
+	if err := dashboard.RestorePrimaryCookies(config.DashboardMasterKey); err != nil {
+		utils.Log.Warnf("Failed to restore dashboard cookies: %v", err)
+	}
 
 	if err := locales.Load(); err != nil {
 		return fmt.Errorf("failed to load locales: %w", err)
@@ -165,6 +168,10 @@ func run() error {
 			ReadRuntimeConfig:   database.RuntimeConfigOverrides,
 			SaveRuntimeConfig:   database.SaveRuntimeConfigOverride,
 			DeleteRuntimeConfig: database.DeleteRuntimeConfigOverride,
+			SavePrimaryCookie:   database.SavePrimaryCookie,
+			ClearPrimaryCookie:  database.ClearPrimaryCookie,
+			SaveCookieLinks:     database.SavePrimaryCookieLinks,
+			ClearCookieLinks:    database.ClearPrimaryCookieLinks,
 			RequestRestart: func() error {
 				select {
 				case restartRequests <- struct{}{}:

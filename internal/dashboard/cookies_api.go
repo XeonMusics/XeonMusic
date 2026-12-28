@@ -17,6 +17,7 @@
 package dashboard
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -94,12 +95,33 @@ func (s *Server) savePrimaryCookies(w http.ResponseWriter, r *http.Request) {
 		writeInternalError(w, "save dashboard cookie file", err)
 		return
 	}
+	if s.services.SavePrimaryCookie == nil {
+		writeError(w, http.StatusServiceUnavailable, "primary cookie storage is unavailable")
+		return
+	}
+	encrypted, err := encryptPrimaryCookieData(s.encryptionKey, contents)
+	if err != nil {
+		writeInternalError(w, "encrypt primary cookie", err)
+		return
+	}
+	if err := s.services.SavePrimaryCookie(encrypted); err != nil {
+		writeInternalError(w, "persist primary cookie", err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]bool{"has_cookies": true})
 }
 
 func (s *Server) clearPrimaryCookies(w http.ResponseWriter, r *http.Request) {
+	if s.services.ClearPrimaryCookie == nil {
+		writeError(w, http.StatusServiceUnavailable, "primary cookie storage is unavailable")
+		return
+	}
 	if err := cookiefiles.ClearDashboardCookie(); err != nil {
 		writeInternalError(w, "clear dashboard cookie file", err)
+		return
+	}
+	if err := s.services.ClearPrimaryCookie(); err != nil {
+		writeInternalError(w, "clear persisted primary cookie", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -122,6 +144,25 @@ func (s *Server) savePrimaryCookieLinks(w http.ResponseWriter, r *http.Request) 
 		writeInternalError(w, "download and validate dashboard cookie links", err)
 		return
 	}
+	if s.services.SaveCookieLinks == nil {
+		writeError(w, http.StatusServiceUnavailable, "primary cookie link storage is unavailable")
+		return
+	}
+	encoded, err := json.Marshal(links)
+	if err != nil {
+		writeInternalError(w, "encode primary cookie links", err)
+		return
+	}
+	encrypted, err := encryptPrimaryCookieData(s.encryptionKey, encoded)
+	if err != nil {
+		writeInternalError(w, "encrypt primary cookie links", err)
+		return
+	}
+	err = s.services.SaveCookieLinks(encrypted)
+	if err != nil {
+		writeInternalError(w, "persist primary cookie links", err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"has_remote_links":  true,
 		"remote_link_count": len(links),
@@ -129,8 +170,16 @@ func (s *Server) savePrimaryCookieLinks(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *Server) clearPrimaryCookieLinks(w http.ResponseWriter, _ *http.Request) {
+	if s.services.ClearCookieLinks == nil {
+		writeError(w, http.StatusServiceUnavailable, "primary cookie link storage is unavailable")
+		return
+	}
 	if err := cookiefiles.ClearDashboardCookieLinks(); err != nil {
 		writeInternalError(w, "clear dashboard cookie links", err)
+		return
+	}
+	if err := s.services.ClearCookieLinks(); err != nil {
+		writeInternalError(w, "clear persisted primary cookie links", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
