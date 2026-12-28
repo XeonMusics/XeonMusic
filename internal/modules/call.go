@@ -18,6 +18,7 @@ package modules
 
 import (
 	"context"
+	"sync"
 
 	td "github.com/AshokShau/gotdbot"
 
@@ -29,11 +30,28 @@ import (
 	"xeonmusic/ntgcalls"
 )
 
+var streamEndInFlight sync.Map
+
+func beginStreamEnd(chatID int64) bool {
+	_, loaded := streamEndInFlight.LoadOrStore(chatID, struct{}{})
+	return !loaded
+}
+
+func finishStreamEnd(chatID int64) {
+	streamEndInFlight.Delete(chatID)
+}
+
 func streamEndHandler(
 	chatID int64,
 	streamType ntgcalls.StreamType,
 	_ ntgcalls.StreamDevice,
 ) {
+	if !beginStreamEnd(chatID) {
+		utils.Log.Debugf("[onStreamEndHandler] Ignoring duplicate stream-end callback for chat %d", chatID)
+		return
+	}
+	defer finishStreamEnd(chatID)
+
 	if streamType == ntgcalls.VideoStream {
 		utils.Log.Debug("[onStreamEndHandler] Video stream ended, returning")
 		return
