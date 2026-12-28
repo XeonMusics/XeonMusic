@@ -241,13 +241,20 @@ func runYtDlpWithCookieFallback(
 	hasCookies bool,
 ) (string, string, error) {
 	stdout, stderr, err := run(argsWithCookies)
-	if err == nil || !hasCookies || isDownloadCancelled(err) || ctx.Err() != nil {
+	if err == nil || !hasCookies || isDownloadCancelled(err) || ctx.Err() != nil || isYtDlpAuthenticationError(stderr) {
 		return stdout, stderr, err
 	}
 
 	utils.Log.Warn("YtDlp: download with cookies failed; retrying without cookies")
 	cleanup()
 	return run(argsWithoutCookies)
+}
+
+func isYtDlpAuthenticationError(stderr string) bool {
+	stderr = strings.ToLower(stderr)
+	return strings.Contains(stderr, "sign in to confirm") ||
+		strings.Contains(stderr, "login required") ||
+		strings.Contains(stderr, "authentication required")
 }
 
 func (y *YtdlpPlatform) findDownloaded(track *state.Track) string {
