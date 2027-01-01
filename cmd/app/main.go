@@ -48,6 +48,7 @@ import (
 	"xeonmusic/internal/database"
 	"xeonmusic/internal/locales"
 	"xeonmusic/internal/modules"
+	"xeonmusic/internal/platforms"
 	"xeonmusic/internal/utils"
 )
 
@@ -146,6 +147,23 @@ func run() error {
 	defer shutdownCore()
 
 	core.F = modules.F
+
+	platforms.OnCookieAuthenticationFailure = func() {
+		if config.OwnerID <= 0 || core.Bot == nil {
+			utils.Log.Warn("YouTube cookies were rejected; owner notification is unavailable")
+			return
+		}
+		go func() {
+			_, err := core.Bot.SendMessage(
+				config.OwnerID,
+				"Your YouTube download cookies were rejected. Refresh the configured cookie file in the dashboard or hosting configuration. Cookie contents are not included in this alert.",
+				nil,
+			)
+			if err != nil {
+				utils.Log.Warnf("Failed to notify the owner about rejected YouTube cookies: %v", err)
+			}
+		}()
+	}
 
 	if err := database.InitAssistantIndexes(core.Assistants.Count()); err != nil {
 		return fmt.Errorf("failed to init assistants: %w", err)

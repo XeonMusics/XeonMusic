@@ -28,6 +28,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	td "github.com/AshokShau/gotdbot"
@@ -79,6 +80,8 @@ var (
 	ytURLPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`(?i)(youtube\.com|youtu\.be|music\.youtube\.com)`),
 	}
+	cookieAuthStatusMu sync.Mutex
+	cookieAuthRejected bool
 )
 
 func init() {
@@ -179,7 +182,10 @@ func (y *YtdlpPlatform) Download(
 
 	var cookieFiles []string
 	if y.isYouTubeURL(track.URL) {
-		cookieFiles, _ = cookies.GetCookieFiles()
+		cookieFiles, err = cookies.GetCookieFiles()
+		if err != nil {
+			return "", fmt.Errorf("load YouTube cookie files: %w", err)
+		}
 	}
 
 	argsWithoutCookies := append(append([]string(nil), args...), "--", safeURL)
@@ -246,7 +252,11 @@ func runYtDlpWithCookieFallback(
 
 	for index, args := range argsWithCookies {
 		stdout, stderr, err := run(args)
-		if err == nil || isDownloadCancelled(err) || (ctx != nil && ctx.Err() != nil) {
+		if err == nil {
+			markCookieAuthenticationSuccess()
+			return stdout, stderr, nil
+		}
+		if isDownloadCancelled(err) || (ctx != nil && ctx.Err() != nil) {
 			return stdout, stderr, err
 		}
 		if isYtDlpAuthenticationError(stderr) {
@@ -255,6 +265,7 @@ func runYtDlpWithCookieFallback(
 				cleanup()
 				continue
 			}
+			reportCookieAuthenticationFailure()
 			return stdout, stderr, err
 		}
 
@@ -264,6 +275,29 @@ func runYtDlpWithCookieFallback(
 	}
 
 	return run(argsWithoutCookies)
+}
+
+func reportCookieAuthenticationFailure() {
+	if OnCookieAuthenticationFailure == nil {
+		return
+	}
+
+	cookieAuthStatusMu.Lock()
+	if cookieAuthRejected {
+		cookieAuthStatusMu.Unlock()
+		return
+	}
+	cookieAuthRejected = true
+	handler := OnCookieAuthenticationFailure
+	cookieAuthStatusMu.Unlock()
+
+	handler()
+}
+
+func markCookieAuthenticationSuccess() {
+	cookieAuthStatusMu.Lock()
+	cookieAuthRejected = false
+	cookieAuthStatusMu.Unlock()
 }
 
 func isYtDlpAuthenticationError(stderr string) bool {
@@ -294,7 +328,11 @@ func (y *YtdlpPlatform) extractMetadata(urlStr string) (*ytdlpInfo, error) {
 
 	var cookieFiles []string
 	if y.isYouTubeURL(urlStr) {
-		cookieFiles, _ = cookies.GetCookieFiles()
+		var cookieErr error
+		cookieFiles, cookieErr = cookies.GetCookieFiles()
+		if cookieErr != nil {
+			return nil, fmt.Errorf("load YouTube cookie files: %w", cookieErr)
+		}
 	}
 
 	argsWithoutCookies := append(append([]string(nil), args...), "--", urlStr)

@@ -35,9 +35,10 @@ import (
 
 var errUnsafeURL = errors.New("invalid or unsafe url")
 
-// Download progress hooks, registered by the modules package.
+// Runtime hooks registered by the application and modules packages.
 var (
-	OnDownloadStart func(fileID string, statusMsg *td.Message)
+	OnDownloadStart               func(fileID string, statusMsg *td.Message)
+	OnCookieAuthenticationFailure func()
 )
 
 func isDownloadCancelled(err error) bool {

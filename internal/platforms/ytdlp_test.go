@@ -124,3 +124,73 @@ func TestRunYtDlpWithCookieFallbackRetriesAnotherCookieAfterAuthFailure(t *testi
 		t.Fatalf("result = (%q, runs=%d, cleanups=%d), want downloaded with 2 runs and 1 cleanup", stdout, runs, cleanups)
 	}
 }
+
+func TestCookieAuthenticationFailureNotifiesOnceUntilCookieSuccess(t *testing.T) {
+	oldHandler := OnCookieAuthenticationFailure
+	oldRejected := cookieAuthRejected
+	t.Cleanup(func() {
+		OnCookieAuthenticationFailure = oldHandler
+		cookieAuthStatusMu.Lock()
+		cookieAuthRejected = oldRejected
+		cookieAuthStatusMu.Unlock()
+	})
+
+	cookieAuthStatusMu.Lock()
+	cookieAuthRejected = false
+	cookieAuthStatusMu.Unlock()
+
+	notifications := 0
+	lastNotificationRun := 0
+	runs := 0
+	OnCookieAuthenticationFailure = func() {
+		notifications++
+		lastNotificationRun = runs
+	}
+	run := func([]string) (string, string, error) {
+		runs++
+		return "", "Sign in to confirm you're not a bot", errors.New("authentication failed")
+	}
+	argsWithCookies := [][]string{
+		{"--cookies", "first-cookies.txt"},
+		{"--cookies", "second-cookies.txt"},
+	}
+	argsWithoutCookies := []string{"--no-cookies"}
+	fail := func() {
+		_, _, _ = runYtDlpWithCookieFallback(
+			context.Background(),
+			run,
+			func() {},
+			argsWithCookies,
+			argsWithoutCookies,
+		)
+	}
+
+	fail()
+	if notifications != 1 {
+		t.Fatalf("notifications after rejecting all cookies = %d, want 1", notifications)
+	}
+	if lastNotificationRun != 2 {
+		t.Fatalf("notification followed cookie attempt %d, want final attempt 2", lastNotificationRun)
+	}
+
+	fail()
+	if notifications != 1 {
+		t.Fatalf("notifications after repeated rejection = %d, want 1", notifications)
+	}
+
+	_, _, err := runYtDlpWithCookieFallback(
+		context.Background(),
+		func([]string) (string, string, error) { return "ok", "", nil },
+		func() {},
+		argsWithCookies,
+		argsWithoutCookies,
+	)
+	if err != nil {
+		t.Fatalf("successful cookie request returned error: %v", err)
+	}
+
+	fail()
+	if notifications != 2 {
+		t.Fatalf("notifications after cookie success and rejection = %d, want 2", notifications)
+	}
+}
